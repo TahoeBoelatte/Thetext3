@@ -465,6 +465,23 @@ EOF
 fi
 
 echo
+echo "=== Apply Thetext3 branding ==="
+python3 - "$ROOT_DIR/branding/product.json" "$STAGE/product.json" <<'BRANDING_APPLY'
+import json, sys
+overlay_path, product_path = sys.argv[1:]
+with open(overlay_path, encoding="utf-8") as f:
+    overlay = json.load(f)
+with open(product_path, encoding="utf-8") as f:
+    product = json.load(f)
+for key in overlay.get("remove", []):
+    product.pop(key, None)
+product.update(overlay.get("set", {}))
+with open(product_path, "w", encoding="utf-8") as f:
+    json.dump(product, f, indent=2)
+    f.write("\\n")
+BRANDING_APPLY
+
+echo
 echo "=== Branding ==="
 # branding/product.json is applied by build-vscode-oss.sh before gulp runs, so a
 # tree built before a change to it carries the old values under the same
