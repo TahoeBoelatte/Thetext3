@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "3Thex"
+rootProject.name = "Thetext3"
 include(":app")
