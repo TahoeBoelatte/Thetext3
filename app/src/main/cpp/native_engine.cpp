@@ -36,7 +36,8 @@ Java_com_tahoe_thetext3_MainActivity_nativeFormatPawn(JNIEnv* env, jobject, jstr
             continue;
         }
         trimmed.erase(0, first);
-        output.append(static_cast<size_t>(depth) * 4, ' ');
+        const int lineDepth = trimmed[0] == '}' ? std::max(0, depth - 1) : depth;
+        output.append(static_cast<size_t>(lineDepth) * 4, ' ');
         output += trimmed;
         output += "\n";
 
