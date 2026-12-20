@@ -1,0 +1,79 @@
+Publish the current workspace resource roots
+
+Publish resolved members for the current document separately from mirror
+usage claims, replacing the complete set on workspace changes, single-folder
+location switches, and close.
+
+diff --git a/src/vs/workbench/browser/safMirrorUsage.ts b/src/vs/workbench/browser/safMirrorUsage.ts
+index b32fb889..d2ba5835 100644
+--- a/src/vs/workbench/browser/safMirrorUsage.ts
++++ b/src/vs/workbench/browser/safMirrorUsage.ts
+@@ -13,26 +13,34 @@ import { IChannel } from '../../base/parts/ipc/common/ipc.js';
+ import { localize } from '../../nls.js';
+ 
+ type AndroidWindow = typeof mainWindow & {
+-	AndroidBridge?: { claimWorkspacePaths(token: string, pathsJson: string): boolean };
+-	__vscodroid?: { authToken?: string };
++	AndroidBridge?: {
++		claimWorkspacePaths(token: string, pathsJson: string): boolean;
++		publishWorkspaceRoots?(token: string, generation: number, pathsJson: string): boolean;
++	};
++	__vscodroid?: { authToken?: string; pageGeneration?: number };
+ };
+ 
+ /** Claims resolved members before publication and mirror paths before filesystem access. */
+-export async function claimSafMirrorPaths(resources: readonly URI[]): Promise<void> {
++export async function claimSafMirrorPaths(resources: readonly URI[], publishRoots = false): Promise<void> {
+ 	const browser = mainWindow as AndroidWindow;
+ 	if (!browser.AndroidBridge) return;
+ 	const paths = [...new Set(resources.filter(resource =>
+ 		resource.scheme === Schemas.file || resource.scheme === Schemas.vscodeRemote
+ 	).map(resource => resource.path))];
+-	if (!paths.length) return;
++	if (!paths.length && !publishRoots) return;
+ 	const unavailable = () => new Error(localize('deviceFolderUnavailable', 'The local copy of this device folder is unavailable. Open the folder from the device again.'));
+ 	const claim = (): boolean => {
+ 		const token = browser.__vscodroid?.authToken;
+ 		if (!token) return false;
+-		if (typeof browser.AndroidBridge?.claimWorkspacePaths !== 'function' ||
+-			!browser.AndroidBridge.claimWorkspacePaths(token, JSON.stringify(paths))) {
++		if (paths.length && (typeof browser.AndroidBridge?.claimWorkspacePaths !== 'function' ||
++			!browser.AndroidBridge.claimWorkspacePaths(token, JSON.stringify(paths)))) {
+ 			throw unavailable();
+ 		}
++		if (publishRoots) {
++			const generation = browser.__vscodroid?.pageGeneration;
++			if (typeof generation !== 'number' || typeof browser.AndroidBridge?.publishWorkspaceRoots !== 'function' ||
++				!browser.AndroidBridge.publishWorkspaceRoots(token, generation, JSON.stringify(paths))) throw unavailable();
++		}
+ 		return true;
+ 	};
+ 	if (claim()) return;
+diff --git a/src/vs/workbench/services/configuration/browser/configurationService.ts b/src/vs/workbench/services/configuration/browser/configurationService.ts
+index 1b6c88a1..ba1e2ec4 100644
+--- a/src/vs/workbench/services/configuration/browser/configurationService.ts
++++ b/src/vs/workbench/services/configuration/browser/configurationService.ts
+@@ -323,6 +323,7 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
+ 		await claimSafMirrorPaths([location]).catch(error => this.logService.warn('Could not claim folder location path', error));
+ 		// Keep session (memory) settings: the workspace is the same, only its folder location changed
+ 		await this.updateWorkspaceAndInitializeConfiguration(workspace, true, true, true);
++		await claimSafMirrorPaths(this.workspace.folders.map(folder => folder.uri), true).catch(error => this.logService.warn('Could not publish workspace resource roots', error));
+ 	}
+ 
+ 	public isInsideWorkspace(resource: URI): boolean {
+@@ -570,6 +571,7 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
+ 		const workspace = await this.createWorkspace(arg, folderLocation);
+ 		await claimSafMirrorPaths([...workspace.folders.map(folder => folder.uri), ...(workspace.configuration ? [workspace.configuration] : [])]).catch(error => this.logService.warn('Could not claim initial workspace paths', error));
+ 		await this.updateWorkspaceAndInitializeConfiguration(workspace, trigger, preserveMemory);
++		await claimSafMirrorPaths([...this.workspace.folders.map(folder => folder.uri), ...(this.workspace.configuration ? [this.workspace.configuration] : [])], true).catch(error => this.logService.warn('Could not publish workspace resource roots', error));
+ 		this.checkAndMarkWorkspaceComplete(false);
+ 		// Read for the workspace the page opened, so for no other.
+ 		this.initialWorkspaceSettings = undefined;
+@@ -1083,6 +1085,7 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
+ 		const changes = this.compareFolders(this.workspace.folders, workspaceFolders);
+ 		if (changes.added.length || changes.removed.length || changes.changed.length) {
+ 			this.workspace.folders = workspaceFolders;
++			await claimSafMirrorPaths([...workspaceFolders.map(folder => folder.uri), ...(this.workspace.configuration ? [this.workspace.configuration] : [])], true).catch(error => this.logService.warn('Could not publish workspace resource roots', error));
+ 			const change = await this.onFoldersChanged();
+ 			await this.handleWillChangeWorkspaceFolders(changes, fromCache);
+ 			this.triggerConfigurationChange(change, previous, ConfigurationTarget.WORKSPACE_FOLDER);

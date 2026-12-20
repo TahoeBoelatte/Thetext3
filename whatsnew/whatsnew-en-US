@@ -1,0 +1,5 @@
+What's new in 1.14.2:
+- Extra Key Row: added ^Z Undo button, directional trackpad hints, and an Arrow Key Layout option with a 4-button arrow page (with hold-to-repeat)
+- Added Run File C/C++ compiler flag settings and a Mobile quick tips step in Get Started
+- Added prebuilt Python 3.14 wheels for bcrypt, argon2-cffi, watchfiles, tiktoken, and regex
+- Fixed terminal copy fallback to Android clipboard, Extra Key Row page sync, and Play toolchain install status

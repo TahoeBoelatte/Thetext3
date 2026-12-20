@@ -1,0 +1,204 @@
+Put the title bar and the status bar away while a phone shows the keyboard in landscape.
+
+With the soft keyboard up on a phone held in landscape the page is about 122px tall
+(measured on an API 36 emulator with a 411dp wide screen). The title bar takes 35px, the
+editor tab strip 33px and the status bar 28px, so the editor body had room for one line of
+code, and the line being typed could be half under the keyboard.
+
+On Android, Layout#layout now treats a window shorter than 200px as short. The title bar and
+the status bar are then hidden through the same grid views the settings drive, which gives
+the editor 79px (four lines) and puts the line being typed in view. They return once the
+window is 240px or taller; the gap between the two numbers keeps a keyboard that is still
+settling from toggling them. The tab strip stays: it names the file and shows its unsaved dot.
+
+What the user chose is not overwritten. LayoutStateKeys.STATUSBAR_HIDDEN keeps the setting and
+the status bar is drawn again only if the setting has it shown, and every site that asked
+shouldShowCustomTitleBar for the title bar now asks Layout#shouldShowTitleBar, which adds the
+short window to the answer, so a settings change while the keyboard is up cannot bring it back.
+
+Status bar visibility also reports the temporary main-window hide, so editor dimensions and
+notification sizing reclaim its height, and createGridDescriptor reads isVisible for the status
+bar so rebuilding the workbench grid while the window is short does not bring it back. Auxiliary
+title and status bars keep their own window's visibility while the main window is short. The
+status bar command toggles the saved setting instead of the temporary rendered visibility.
+
+diff --git a/src/vs/workbench/browser/actions/layoutActions.ts b/src/vs/workbench/browser/actions/layoutActions.ts
+index 0e91fcc4..bd632020 100644
+--- a/src/vs/workbench/browser/actions/layoutActions.ts
++++ b/src/vs/workbench/browser/actions/layoutActions.ts
+@@ -28,7 +28,6 @@ import { ThemeIcon } from '../../../base/common/themables.js';
+ import { DisposableStore } from '../../../base/common/lifecycle.js';
+ import { registerIcon } from '../../../platform/theme/common/iconRegistry.js';
+ import { ICommandActionTitle } from '../../../platform/action/common/action.js';
+-import { mainWindow } from '../../../base/browser/window.js';
+ import { IKeybindingService } from '../../../platform/keybinding/common/keybinding.js';
+ import { TitlebarStyle } from '../../../platform/window/common/window.js';
+ import { IPreferencesService } from '../../services/preferences/common/preferences.js';
+@@ -478,10 +477,9 @@ export class ToggleStatusbarVisibilityAction extends Action2 {
+ 	}
+ 
+ 	run(accessor: ServicesAccessor): Promise<void> {
+-		const layoutService = accessor.get(IWorkbenchLayoutService);
+ 		const configurationService = accessor.get(IConfigurationService);
+ 
+-		const visibility = layoutService.isVisible(Parts.STATUSBAR_PART, mainWindow);
++		const visibility = configurationService.getValue<boolean>(ToggleStatusbarVisibilityAction.statusbarVisibleKey);
+ 		const newVisibilityValue = !visibility;
+ 
+ 		return configurationService.updateValue(ToggleStatusbarVisibilityAction.statusbarVisibleKey, newVisibilityValue);
+diff --git a/src/vs/workbench/browser/layout.ts b/src/vs/workbench/browser/layout.ts
+index e28b3b12..b5a08f5f 100644
+--- a/src/vs/workbench/browser/layout.ts
++++ b/src/vs/workbench/browser/layout.ts
+@@ -9,7 +9,7 @@ import { onUnexpectedError } from '../../base/common/errors.js';
+ import { alert } from '../../base/browser/ui/aria/aria.js';
+ import { EventType, addDisposableListener, getClientArea, size, IDimension, isAncestorUsingFlowTo, computeScreenAwareSize, getActiveDocument, getWindows, getActiveWindow, isActiveDocument, getWindow, getWindowId, getActiveElement, Dimension, isHTMLElement } from '../../base/browser/dom.js';
+ import { onDidChangeFullscreen, isFullscreen, isWCOEnabled } from '../../base/browser/browser.js';
+-import { isWindows, isLinux, isMacintosh, isWeb, isIOS } from '../../base/common/platform.js';
++import { isWindows, isLinux, isMacintosh, isWeb, isIOS, isAndroid } from '../../base/common/platform.js';
+ import { EditorInputCapabilities, GroupIdentifier, isResourceEditorInput, IUntypedEditorInput, pathsToEditors } from '../common/editor.js';
+ import { SidebarPart } from './parts/sidebar/sidebarPart.js';
+ import type { ChatHostPart } from './parts/chat/chatHostPart.js';
+@@ -185,6 +185,15 @@ function isChatPartLayout(value: unknown): value is IChatPartLayout {
+ 		&& typeof candidate.size === 'number';
+ }
+ 
++/**
++ * VSCodroid: on a phone held in landscape the soft keyboard leaves the page about 122px.
++ * The title bar and the status bar take 63 of those, so the editor showed one line. Below
++ * SHORT_WINDOW_HEIGHT both are put away, and they come back from SHORT_WINDOW_RELEASE_HEIGHT
++ * up, which is far enough past the first that a keyboard still settling cannot toggle them.
++ */
++const SHORT_WINDOW_HEIGHT = 200;
++const SHORT_WINDOW_RELEASE_HEIGHT = 240;
++
+ export abstract class Layout extends Disposable implements IWorkbenchLayoutService {
+ 
+ 	declare readonly _serviceBrand: undefined;
+@@ -320,6 +329,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 	private readonly parts = new Map<string, Part>();
+ 
+ 	private initialized = false;
++	private shortWindow = false;
+ 	private workbenchGrid!: SerializableGrid<ISerializableView>;
+ 
+ 	private titleBarPartView!: ISerializableView;
+@@ -609,12 +619,12 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 
+ 			// The menu bar toggles the title bar in web because it does not need to be shown for window controls only
+ 			if (isWeb && menuBarVisibility === 'toggle') {
+-				this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled));
++				this.workbenchGrid.setViewVisible(this.titleBarPartView, this.shouldShowTitleBar());
+ 			}
+ 
+ 			// The menu bar toggles the title bar in full screen for toggle and classic settings
+ 			else if (this.state.runtime.mainWindowFullscreen && (menuBarVisibility === 'toggle' || menuBarVisibility === 'classic')) {
+-				this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled));
++				this.workbenchGrid.setViewVisible(this.titleBarPartView, this.shouldShowTitleBar());
+ 			}
+ 
+ 			// Move layout call to any time the menubar
+@@ -670,7 +680,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 		if (hasCustomTitlebar(this.configurationService)) {
+ 
+ 			// Propagate to grid
+-			this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled));
++			this.workbenchGrid.setViewVisible(this.titleBarPartView, this.shouldShowTitleBar());
+ 
+ 			// Indicate active window border
+ 			this.updateWindowBorder(true);
+@@ -1499,9 +1509,9 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 
+ 		switch (part) {
+ 			case Parts.TITLEBAR_PART:
+-				return this.initialized ?
++				return targetWindow === mainWindow && this.initialized ?
+ 					this.workbenchGrid.isViewVisible(this.titleBarPartView) :
+-					shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled);
++					this.shouldShowTitleBar(targetWindow);
+ 			case Parts.SIDEBAR_PART:
+ 				return !this.stateModel.getRuntimeValue(LayoutStateKeys.SIDEBAR_HIDDEN);
+ 			case Parts.PANEL_PART:
+@@ -1509,7 +1519,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 			case Parts.AUXILIARYBAR_PART:
+ 				return !this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_HIDDEN);
+ 			case Parts.STATUSBAR_PART:
+-				return !this.stateModel.getRuntimeValue(LayoutStateKeys.STATUSBAR_HIDDEN);
++				return (targetWindow !== mainWindow || !this.shortWindow) && !this.stateModel.getRuntimeValue(LayoutStateKeys.STATUSBAR_HIDDEN);
+ 			case Parts.ACTIVITYBAR_PART:
+ 				return !this.stateModel.getRuntimeValue(LayoutStateKeys.ACTIVITYBAR_HIDDEN);
+ 			case Parts.EDITOR_PART:
+@@ -1763,6 +1773,11 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 
+ 	private setStatusBarHidden(hidden: boolean): void {
+ 		this.stateModel.setRuntimeValue(LayoutStateKeys.STATUSBAR_HIDDEN, hidden);
++		this.updateStatusBarVisibility();
++	}
++
++	private updateStatusBarVisibility(): void {
++		const hidden = this.shortWindow || this.stateModel.getRuntimeValue(LayoutStateKeys.STATUSBAR_HIDDEN);
+ 
+ 		// Adjust CSS
+ 		if (hidden) {
+@@ -2225,6 +2240,8 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 
+ 			this.logService.trace(`Layout#layout, height: ${this._mainContainerDimension.height}, width: ${this._mainContainerDimension.width}`);
+ 
++			this.updateShortWindow(this._mainContainerDimension.height);
++
+ 			size(this.mainContainer, this._mainContainerDimension.width, this._mainContainerDimension.height);
+ 
+ 			// Layout the grid widget
+@@ -3401,15 +3418,32 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 		return this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_ALIGNMENT);
+ 	}
+ 
++	private shouldShowTitleBar(targetWindow: Window = mainWindow): boolean {
++		return (targetWindow !== mainWindow || !this.shortWindow) && shouldShowCustomTitleBar(this.configurationService, targetWindow, targetWindow === mainWindow ? this.state.runtime.menuBar.toggled : undefined);
++	}
++
++	private updateShortWindow(height: number): void {
++		if (!isAndroid) {
++			return;
++		}
++
++		const shortWindow = height < (this.shortWindow ? SHORT_WINDOW_RELEASE_HEIGHT : SHORT_WINDOW_HEIGHT);
++		if (shortWindow !== this.shortWindow) {
++			this.shortWindow = shortWindow;
++			this.workbenchGrid.setViewVisible(this.titleBarPartView, this.shouldShowTitleBar());
++			this.updateStatusBarVisibility();
++		}
++	}
++
+ 	updateMenubarVisibility(skipLayout: boolean): void {
+-		const shouldShowTitleBar = shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled);
++		const shouldShowTitleBar = this.shouldShowTitleBar();
+ 		if (!skipLayout && this.workbenchGrid && shouldShowTitleBar !== this.isVisible(Parts.TITLEBAR_PART, mainWindow)) {
+ 			this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowTitleBar);
+ 		}
+ 	}
+ 
+ 	updateCustomTitleBarVisibility(): void {
+-		const shouldShowTitleBar = shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled);
++		const shouldShowTitleBar = this.shouldShowTitleBar();
+ 		const titlebarVisible = this.isVisible(Parts.TITLEBAR_PART);
+ 		if (shouldShowTitleBar !== titlebarVisible) {
+ 			this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowTitleBar);
+@@ -3588,7 +3622,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 			this.workbenchGrid.moveView(this.bannerPartView, Sizing.Distribute, this.titleBarPartView, shouldBannerBeFirst ? Direction.Up : Direction.Down);
+ 		}
+ 
+-		this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled));
++		this.workbenchGrid.setViewVisible(this.titleBarPartView, this.shouldShowTitleBar());
+ 	}
+ 
+ 	private arrangeEditorNodes(nodes: { editor: ISerializedNode; chat?: ISerializedNode; sideBar?: ISerializedNode; auxiliaryBar?: ISerializedNode }, availableHeight: number, availableWidth: number): ISerializedNode {
+@@ -3849,7 +3883,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
+ 						type: 'leaf',
+ 						data: { type: Parts.STATUSBAR_PART },
+ 						size: statusBarHeight,
+-						visible: !this.stateModel.getRuntimeValue(LayoutStateKeys.STATUSBAR_HIDDEN)
++						visible: this.isVisible(Parts.STATUSBAR_PART, mainWindow)
+ 					}
+ 				]
+ 			},

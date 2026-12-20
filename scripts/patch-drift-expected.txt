@@ -1,0 +1,3 @@
+0035-claim-device-folder-copies-before-use.patch
+0038-publish-workspace-resource-roots.patch
+0056-ask-before-adding-a-folder-in-place.patch
