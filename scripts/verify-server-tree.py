@@ -1111,7 +1111,10 @@ def main(tree, without_copilot=False):
     product = None
     try:
         if product_path.exists():
-            product = json.loads(product_path.read_text())
+            raw = product_path.read_text(encoding="utf-8")
+            product, _ = json.JSONDecoder().raw_decode(raw.lstrip())
+            if not isinstance(product, dict):
+                raise ValueError("product.json root is not an object")
     except (OSError, ValueError) as e:
         check(False, "product.json is readable JSON", str(e))
     if product is not None:
