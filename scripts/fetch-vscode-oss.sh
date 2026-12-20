@@ -472,7 +472,10 @@ overlay_path, product_path = sys.argv[1:]
 with open(overlay_path, encoding="utf-8") as f:
     overlay = json.load(f)
 with open(product_path, encoding="utf-8") as f:
-    product = json.load(f)
+    raw = f.read()
+product, end = json.JSONDecoder().raw_decode(raw.lstrip())
+if not isinstance(product, dict):
+    raise SystemExit("server product.json root is not an object")
 for key in overlay.get("remove", []):
     product.pop(key, None)
 product.update(overlay.get("set", {}))
@@ -501,7 +504,10 @@ import json
 import sys
 
 overlay = json.load(open(sys.argv[1], encoding="utf-8"))
-product = json.load(open(sys.argv[2], encoding="utf-8"))
+raw = open(sys.argv[2], encoding="utf-8").read()
+product, end = json.JSONDecoder().raw_decode(raw.lstrip())
+if not isinstance(product, dict):
+    raise SystemExit("server product.json root is not an object")
 
 # `set` first and `remove` filtered by it, in the order build-vscode-oss.sh
 # applies them: it removes, then updates, so a key named in both ends up
