@@ -1,4 +1,4 @@
-# 3Thex
+# Thetext3
 
 Android code editor focused on SA-MP and open.mp Pawn development.
 
