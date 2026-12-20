@@ -1,0 +1,77 @@
+name: Import full VSCodroid source into Thetext3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Thetext3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preserve Thetext3 icon
+        run: |
+          mkdir -p /tmp/thetext3
+          cp app/src/main/res/drawable/thetext3_launcher.xml /tmp/thetext3/thetext3_launcher.xml
+
+      - name: Import complete upstream source into repository root
+        run: |
+          git clone --depth 1 https://github.com/rmyndharis/VSCodroid.git /tmp/VSCodroid
+          rsync -a --delete --exclude='.git/' /tmp/VSCodroid/ ./
+          mkdir -p android/app/src/main/res/drawable
+          cp /tmp/thetext3/thetext3_launcher.xml android/app/src/main/res/drawable/thetext3_launcher.xml
+
+      - name: Rebrand Android app as Thetext3
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+
+          root = Path(".")
+          gradle = root / "android/app/build.gradle.kts"
+          s = gradle.read_text()
+          s = s.replace('applicationId = "com.vscodroid"', 'applicationId = "com.tahoe.thetext3"')
+          s = re.sub(r'versionCode\s*=\s*\d+', 'versionCode = 1', s, count=1)
+          s = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "0.1.0"', s, count=1)
+          s = s.replace('            applicationIdSuffix = ".debug"\\n', '')
+          s = s.replace('            versionNameSuffix = "-debug"\\n', '')
+          gradle.write_text(s)
+
+          res = root / "android/app/src/main/res"
+          for p in res.glob("values*/strings.xml"):
+              t = p.read_text()
+              p.write_text(t.replace("VSCodroid", "Thetext3"))
+
+          for p in (res / "mipmap-anydpi-v26").glob("*.xml") if (res / "mipmap-anydpi-v26").exists() else []:
+              t = p.read_text()
+              t = t.replace("@mipmap/ic_launcher_foreground", "@drawable/thetext3_launcher")
+              p.write_text(t)
+
+          product = root / "branding/product.json"
+          if product.exists():
+              data = json.loads(product.read_text())
+              data.setdefault("set", {}).update({
+                  "nameShort": "Thetext3",
+                  "nameLong": "Thetext3",
+                  "applicationName": "thetext3",
+                  "reportIssueUrl": "https://github.com/TahoeBoelatte/Thetext3/issues/new",
+                  "licenseUrl": "https://github.com/TahoeBoelatte/Thetext3/blob/main/LICENSE",
+                  "serverLicenseUrl": "https://github.com/TahoeBoelatte/Thetext3/blob/main/LICENSE"
+              })
+              product.write_text(json.dumps(data, indent=2) + "\\n")
+          PY
+
+      - name: Commit imported source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import full VSCodroid source and rebrand as Thetext3"
+          git push origin HEAD:main
