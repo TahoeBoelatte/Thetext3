@@ -36,8 +36,6 @@ Java_com_tahoe_thetext3_MainActivity_nativeFormatPawn(JNIEnv* env, jobject, jstr
             continue;
         }
         trimmed.erase(0, first);
-        if (trimmed.rfind("}", 0) == 0 || trimmed.rfind("case ", 0) == 0 ||
-            trimmed.rfind("default:", 0) == 0) depth = std::max(0, depth - (trimmed[0] == '}' ? 1 : 0));
         output.append(static_cast<size_t>(depth) * 4, ' ');
         output += trimmed;
         output += "\n";
