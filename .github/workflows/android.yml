@@ -24,10 +24,9 @@ jobs:
       VSCODROID_NDK_VERSION: "27.2.12479018"
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout Thetext3 and VSCodroid source
+      - name: Checkout Thetext3 source
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           persist-credentials: false
 
       - name: Set up JDK 17
@@ -55,15 +54,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libarchive-tools gnupg unzip patch
 
-      - name: Apply Thetext3 branding and launcher icon
-        run: bash scripts/apply-thetext3-branding.sh
-
       - name: Build Code-OSS-based Thetext3 APK
-        run: bash upstream/VSCodroid/scripts/build-all.sh
+        run: bash scripts/build-all.sh
 
       - name: Upload Thetext3 APK
         uses: actions/upload-artifact@v4
         with:
           name: Thetext3-debug-apk
-          path: upstream/VSCodroid/android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
