@@ -127,8 +127,6 @@ class MainActivity : Activity() {
             ";" to { insertText(";") },
             "->" to { insertText("->") },
             "Ctrl+A" to { editor.selectAll() },
-            "Undo" to { editor.undoCompat() },
-            "Redo" to { editor.redoCompat() }
         ).forEach { (label, action) -> keys.addView(toolButton(label, action)) }
         keysScroll.addView(keys)
         root.addView(keysScroll, LinearLayout.LayoutParams(-1, dp(42)))
