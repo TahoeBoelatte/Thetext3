@@ -26,7 +26,7 @@ jobs:
       - name: Import complete upstream source into repository root
         run: |
           git clone --depth 1 https://github.com/rmyndharis/VSCodroid.git /tmp/VSCodroid
-          rsync -a --delete --exclude='.git/' /tmp/VSCodroid/ ./
+          rsync -a --delete --exclude='.git/' --exclude='.github/workflows/' /tmp/VSCodroid/ ./
           mkdir -p android/app/src/main/res/drawable
           cp /tmp/thetext3/thetext3_launcher.xml android/app/src/main/res/drawable/thetext3_launcher.xml
 
