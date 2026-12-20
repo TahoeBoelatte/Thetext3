@@ -1,0 +1,3 @@
+[submodule "upstream/VSCodroid"]
+	path = upstream/VSCodroid
+	url = https://github.com/rmyndharis/VSCodroid.git
