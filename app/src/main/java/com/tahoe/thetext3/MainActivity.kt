@@ -9,6 +9,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
+import android.view.View
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -37,6 +40,14 @@ class MainActivity : Activity() {
     }
 
     inner class EditorBridge {
+        @JavascriptInterface fun showKeyboard() {
+            runOnUiThread {
+                web.requestFocus(View.FOCUS_DOWN)
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+
         @JavascriptInterface fun openFile() {
             runOnUiThread {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
