@@ -40,8 +40,8 @@ jobs:
           s = s.replace('applicationId = "com.vscodroid"', 'applicationId = "com.tahoe.thetext3"')
           s = re.sub(r'versionCode\s*=\s*\d+', 'versionCode = 1', s, count=1)
           s = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "0.1.0"', s, count=1)
-          s = s.replace('            applicationIdSuffix = ".debug"\\n', '')
-          s = s.replace('            versionNameSuffix = "-debug"\\n', '')
+          s = s.replace('            applicationIdSuffix = ".debug"\n', '')
+          s = s.replace('            versionNameSuffix = "-debug"\n', '')
           gradle.write_text(s)
 
           res = root / "android/app/src/main/res"
@@ -65,7 +65,7 @@ jobs:
                   "licenseUrl": "https://github.com/TahoeBoelatte/Thetext3/blob/main/LICENSE",
                   "serverLicenseUrl": "https://github.com/TahoeBoelatte/Thetext3/blob/main/LICENSE"
               })
-              product.write_text(json.dumps(data, indent=2) + "\\n")
+              product.write_text(json.dumps(data, indent=2) + "\n")
           PY
 
       - name: Commit imported source
