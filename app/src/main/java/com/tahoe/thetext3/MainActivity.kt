@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -56,7 +55,7 @@ class MainActivity : Activity() {
         root.addView(toolbar)
 
         val status = TextView(this).apply {
-            text = "PAWN  •  SA-MP / open.mp"
+            text = "THETEXT3  •  PAWN / SA-MP / open.mp"
             setTextColor(Color.rgb(130, 139, 151))
             textSize = 11f
             setPadding(dp(12), dp(7), dp(12), dp(7))
@@ -78,7 +77,7 @@ class MainActivity : Activity() {
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setHorizontallyScrolling(true)
             isVerticalScrollBarEnabled = true
-            setText("// 3Thex - Pawn editor\n\n#include <a_samp>\n\npublic OnGameModeInit()\n{\n    print(\"3Thex ready\");\n    return 1;\n}\n")
+            setText("// Thetext3 - Pawn editor\n\n#include <a_samp>\n\npublic OnGameModeInit()\n{\n    print(\"Thetext3 ready\");\n    return 1;\n}\n")
         }
         root.addView(editor, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
