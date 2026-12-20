@@ -1,8 +1,6 @@
 name: Import full VSCodroid source into Thetext3
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
