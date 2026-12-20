@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var editor: EditText
     private lateinit var status: TextView
     private lateinit var output: TextView
+    private lateinit var fileTitle: TextView
     private var currentUri: Uri? = null
     private var currentName = "gamemode.pwn"
     private var panelVisible = false
@@ -73,7 +74,7 @@ class MainActivity : Activity() {
         top.addView(menuScroll, LinearLayout.LayoutParams(0, dp(42), 1f))
         root.addView(top)
 
-        val fileBar = TextView(this).apply {
+        fileTitle = TextView(this).apply {
             text = "  $currentName"
             textSize = 12f
             setTextColor(Color.LTGRAY)
@@ -81,7 +82,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, 0, 0)
         }
-        root.addView(fileBar, LinearLayout.LayoutParams(-1, dp(36)))
+        root.addView(fileTitle, LinearLayout.LayoutParams(-1, dp(36)))
 
         editor = EditText(this).apply {
             setTextColor(Color.rgb(220, 220, 220))
@@ -177,6 +178,7 @@ class MainActivity : Activity() {
     private fun newFile() {
         currentUri = null
         currentName = "gamemode.pwn"
+        fileTitle.text = "  $currentName"
         editor.setText("")
         status.text = "New file"
     }
@@ -256,6 +258,7 @@ class MainActivity : Activity() {
                 currentUri = uri
                 currentName = uri.lastPathSegment?.substringAfterLast('/') ?: "opened.pwn"
                 editor.setText(content)
+                fileTitle.text = "  $currentName"
                 status.text = "Opened $currentName"
             } catch (e: Exception) {
                 Toast.makeText(this, "Open failed: ${e.message}", Toast.LENGTH_LONG).show()
